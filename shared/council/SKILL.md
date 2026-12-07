@@ -1,163 +1,64 @@
 ---
 name: council
-description: Put a question, decision, plan or review to a council of GPT-6.2 Astra, GPT-6.2 Sol, ChatGPT Pro, Claude Opus 5.5, Claude Fable 5.2, Gemini 4 Neon and optionally Claude Sonnet 5.5 or other Gemini 4 models, only when the user explicitly asks for the council. Inspecting or editing the skill does not convene it.
+description: Put a question, decision, plan or review to a parallel council of models from different providers (default GPT-6.2 Astra, Claude Opus 5.5 and Gemini 4 Neon at high; optional ChatGPT Pro and other models), only when the user explicitly asks for the council. Inspecting or editing the skill does not convene it.
 allowed-tools: Bash(node:*), Bash(npx -y @steipete/oracle@latest:*)
 metadata:
-  version: 1.7.0
+  version: 2.0.0
   source: https://github.com/t3dotgg/tstack/blob/main/skills/council/SKILL.md
 ---
 
-The lead puts the user's request to every member independently and in
-parallel, then judges from evidence. The lead is not a member. Do not
-average positions, manufacture disagreement or require consensus. Keep
-scope fixed: findings beyond the request are reported, not implemented.
+# Council
 
-Claude members always use the user's Claude account login. Do not use an API
-key or a cloud-provider route. The CLI helper removes inherited API auth
-overrides for its child process and verifies `claude.ai` login before sending
-the prompt. Keep stored keys and the parent environment unchanged.
-Gemini members use the Antigravity CLI's account login. Their helper
-removes Google API keys and T3 Code's `GEMINI_HOME` from the child
-environment, keeps agy off its API-key route, and checks with `agy models`
-that the account offers the model before sending.
+Put the user's request to every member independently and in parallel, then decide from evidence. The lead is not a member. Do not average positions, manufacture disagreement or force consensus. Keep scope fixed: report findings beyond the request instead of implementing them, and never add tests or extract helpers solely to satisfy optional nits or chase a higher score once real bugs are fixed.
 
-Flags before the request: `--members LIST` (subset of
-`astra,sol,pro,opus,fable,sonnet,neon,argon,hydrogen,carbon`; the last
-four are Gemini 4 models), `--effort LEVEL` (`low`, `medium`,
-`high`, `xhigh`, `max`; one level for all or `member=LEVEL` pairs; Pro
-always runs at ChatGPT's Pro tier; Neon and Hydrogen stop at `xhigh`,
-Argon and Carbon at `high`, so when the chosen level does not exist for a
-Gemini member, ask for a `member=LEVEL` pair), `--target-score N` (reviews only: N
-from 0 to 10 with a decimal comma or point, default 8.5; further rounds
-continue while a member's latest score is below it, within the stop rules
-under Further rounds; a bare number before the request, as in
-`/council 9 <request>`, sets it too; ask when the number could belong to
-the request, and say so when it is set for a request that is not a
-review), `--no-web` (supplied
-material only; state it in the handoff). If members or effort are not
-given, ask first with the picker in [runtime](references/runtime.md), as
-an optional question whose text names every member and effort level.
-Defaults: Astra, Sol, Pro, Opus, Fable and Neon at `xhigh`; Sonnet,
-Argon, Hydrogen and Carbon only when chosen. If no question tool is listed, ask in one plain-text line naming
-all options and the defaults. If the tool returns no answer, use the
-defaults and say so. Without a request, use the latest substantive one.
-Preserve the conversation's constraints and language. Unknown options or
-members require clarification; never silently substitute settings.
+## Members and options
 
-Web access is on by default. Use `--no-web` only when the user wrote the
-flag or asked in words for no web access in this call, or said yes to a
-direct question about it for this council. If the lead thinks supplied
-material only would fit, it asks the user before Round 1, in a question of
-its own that gives the reason, and treats no answer as no. Never infer it
-from the topic, the material or an earlier council. Once Round 1 has
-started, web access stays as it is for the whole council: the helpers
-refuse a change on resume.
+Start right away without a picker. Default council (all at `high` effort):
+
+- OpenAI: GPT-6.2 Astra (`gpt-6.2-astra`)
+- Anthropic: Claude Opus 5.5 (`claude-opus-5-5`)
+- Google: Gemini 4 Neon (`gemini-4-neon`)
+
+If the user names specific members, models, effort levels or flags (such as `--members`, `--effort`, `--no-web`), use those. When a model's maximum effort is known to be lower than requested (from `orchestrator_capabilities` in T3 Code, `agy models` for Gemini CLI, or CLI limits), step down to the highest available effort and report the effective effort. ChatGPT Pro runs only when explicitly requested; if the user marks a member as non-blocking, do not wait for it and treat a late response as feedback without recording its score.
+
+Web access stays on by default. Disable it (`--no-web`) only when the user explicitly asks for it. Without a new request, use the latest substantive request in the conversation and preserve its language and constraints. Never silently substitute an unavailable or failed member; report the failure and continue with the remaining members.
+
+## Running members
+
+- In T3 Code: call `orchestrator_capabilities` to resolve providers, models and effort options, then launch every member in parallel with `delegate_task` (`mode: "async"`). Pick each model's native account-backed provider (`codex` for OpenAI, `claudeAgent` for Anthropic, `antigravity` for Google) and avoid cross-routing (such as Claude via Antigravity) or API/proxy instances unless explicitly requested. Keep members read-only, non-delegating and (when `--no-web` is set) offline via the task prompt. For ChatGPT Pro, which has no T3 provider, see [references/cli.md](references/cli.md).
+- Outside T3 Code (Claude Code, Codex CLI, standalone Antigravity): follow [references/cli.md](references/cli.md) using `scripts/run-member.mjs` (or native background subagents in Claude Code for Claude models when on account login). Claude and Gemini CLI runs always use account logins, never API keys.
 
 ## Round 1
 
-1. If the request concerns existing work and edits are authorized, finish
-   known fixes first, except on work being replaced, and run the relevant
-   checks, so members judge the current state. Announce members, effort,
-   flags and, for a review, the target score.
-2. Form the lead's own view before reading any member.
-3. Write one UTF-8 handoff under a unique workspace `work/` directory: the
-   exact request without any target score, facts, constraints, relevant
-   sources and evidence gaps;
-   only authorized material, never secrets, nothing that reveals the lead's
-   view or the target score. Ask for an answer, its support separating
-   verified facts from judgment, assumptions, alternatives, the strongest
-   counterargument and the evidence that would change it. For a review,
-   also ask for findings by severity and a score out of 10, half points
-   allowed. Members stay read-only, may not delegate and must not read
-   `work/` beyond the handoff. Name every file a member should read by its
-   absolute path: Pro and Gemini members cannot list or search folders. Impose no research, time or token budget
-   unless the user asks.
-4. Launch every member with the same handoff as described in
-   [runtime](references/runtime.md) and wait for all. If a member fails,
-   report it and never substitute; if every selected member of one
-   provider fails, stop and ask before integrating. Merge the answers into
-   one map of positions, each tagged with the members holding it, for
-   example `[Sol, Fable]` or `[all]`, with each side's reasons, then add
-   the lead's assessment.
+1. Before an audit or review on existing work where edits are authorized, finish known fixes and run relevant checks first so members judge the current state. Skip fixes on work being replaced. Announce the members, effort levels (or effective levels once resolved) and active flags.
+2. Form the lead's own view before reading any member answer.
+3. Give every member the same self-contained handoff: the exact request, relevant facts, constraints, file paths or context and evidence gaps. Include only authorized material, never secrets, and nothing that reveals the lead's view. Instruct members to stay read-only, not delegate, not read other members' outputs in `work/` and, when `--no-web` is set, rely only on supplied or local material without web search or URL fetches. Ask for an independent answer separating verified facts from judgment, key assumptions or alternatives and the strongest counterargument. For a review, also ask for findings by severity and a score out of 10 (half points allowed). For code reviews, tell members not to deduct points for missing permanent tests on narrow fixes, UI polish or exotic edges when verification proof is provided, and to flag low-value or redundant new tests in the diff.
+4. Do not wait idle. As each answer arrives, verify its findings against the code or sources right away while other members finish. Do not edit files while another member still reviews the same checkout.
 
 ## Further rounds
 
-After each round, if authorized, apply the recommendations the lead
-accepts, run tests or checks on the final files after the last edit, and
-report what was checked; agreement is not verification. Start the next
-round when a member still objects materially to the current answer or
-artifact, when a member's latest review score is below the target score
-and the artifact has changed since that member scored it, or when the user
-asks. Resume each member's own session with what changed since its last
-turn: the merged map, the lead's assessment and any revised artifact with
-its test results. Ask it to challenge what remains, concede answered
-points, skip resolved findings, say whether it is satisfied and, for a
-review, give a new score. Never tell a member the target score. Announce
-each round.
+After reviewing all blocking answers, apply accepted changes if edits are authorized and run relevant checks on the final files. Agreement alone is not verification.
 
-Stop when every member is satisfied and no score calls for another round;
-when a round changed nothing; or when the user stops. For a review, a
-round after which no score below the target rose counts as one that
-changed nothing, and so does a score below the target when the artifact
-will not change (edits not authorized, or the lead accepts no further
-change). When the council stops below the target, report the remaining
-disagreement and every latest score below the target as unresolved. A
-member that gives no score counts by its satisfaction alone, and a score
-given as a range counts as its lower end. A failed member no longer
-starts or blocks a round; its earlier scores stay in the table.
+Start a fresh round with all active blocking members when material objections remain, when changes warrant a re-check or when the user asks. Each round starts fresh (new `delegate_task` in T3 Code, new `run-member.mjs` call outside T3 Code; ChatGPT Pro continues its thread via `--followup`, and unfinished non-blocking runs are neither awaited nor followed up). Pass the concise map of prior positions tagged by member, what changed, verification results and open disagreements. Ask each member to check what remains, concede resolved points, state whether it is satisfied and, for a review, give an updated score.
+
+Continue until all active blocking members are satisfied, a round changes nothing material or the user stops.
 
 ## Result
 
-Return one integrated answer: the lead's conclusion and surviving
-reasoning, material corrections, remaining disagreements with their tags
-and each side's reasons, uncertainty and next steps. For a review, add a
-table of scores per member and round, the target score and whether every
-member's latest score reached it; write `no score` when a member gives
-none. If the work ends in a pull request, put the table in its description
-by editing it, not in a comment. End with one line naming members,
-requested effort, flags, the target score for a review, completed rounds
-and any failed member. Claim consensus only when every member agrees on
-the conclusion and main reasons.
-No transcripts unless asked. A failed round does not undo completed ones;
-no automatic retry.
+Return one integrated answer covering the lead's conclusion and surviving reasoning, material corrections, remaining disagreements tagged with member names (for example `[Astra, Neon]`) and each side's reasons, uncertainty and next steps.
+
+For a review, add a score table per member and round; write `no score` if a member gives none. If the work ends in an open pull request, edit the PR description to insert a `## Council review` section with `Rounds: N` and the table (before any final model and harness line), instead of posting a comment.
+
+End with one line naming members, effective effort levels, flags, completed rounds and any failed member. Claim consensus only when every member agrees on the conclusion and main reasons. Omit raw transcripts unless asked.
 
 ## CHANGELOG
 
-### 1.7.0 (2026-11-19)
+### 2.0.0 (2026-12-07)
 
-Added Gemini 4 members through the Antigravity CLI (`agy`) and
-`scripts/gemini-member.mjs`: `neon` (default, `xhigh`), `argon`,
-`hydrogen` and `carbon`. Two agent definitions in `gemini/.agents/agents/`
-limit them to reading files, plus web search unless `--no-web`, and the
-helper rejects an answer when any other tool ran. The handoff names every
-file by absolute path. A Gemini session in Antigravity can lead the
-council; there, `codex-member.mjs` runs without `--background`, and the
-lead waits in a loop of short commands inside its turn. Tested on
-2026-11-19 with Neon and Hydrogen as members and Neon as lead of Sol,
-Sonnet, Neon and Pro; Carbon is not offered on the tested account.
+Simplified the skill along the lines of `t3dotgg/tstack` while keeping multi-provider support outside T3 Code:
 
-### 1.6.2 (2026-11-17)
-
-`astra` now selects GPT-6.2 Astra (`gpt-6.2-astra`) and `sol` selects
-GPT-6.2 Sol (`gpt-6.2-sol`).
-
-### 1.6.1 (2026-11-16)
-
-In Codex, every member launch and resume runs outside the sandbox with
-`require_escalated`. Inside the sandbox a Claude member failed with
-`ENOTFOUND`, and Claude Code could not write its session to `~/.claude`.
-
-### 1.6.0 (2026-11-16)
-
-Added `--target-score N` for reviews, default 8.5, also set by a bare
-number before the request. Further rounds continue while a member's latest
-score is below it, within the stop rules, and members never learn it.
-`--no-web` is used only when the user asked for it in the call or said yes
-to a direct question before Round 1; the lead never chooses it alone.
-
-### 1.5.1 (2026-11-11)
-
-Claude members use the user's Claude account login. The CLI helper excludes
-inherited API credentials and provider overrides from its child environment
-and checks account authentication before sending a prompt. Stored keys and
-the parent environment remain unchanged. Added five auth-routing tests.
+- Default council changed to three models without a pre-run picker: GPT-6.2 Astra, Claude Opus 5.5 and Gemini 4 Neon (all at `high`). ChatGPT Pro is now opt-in and supports non-blocking runs.
+- In T3 Code, members run natively via `orchestrator_capabilities` and parallel `delegate_task` on each provider's native instance instead of CLI wrappers and Antigravity polling loops.
+- Removed mandatory session resume, `--target-score` loops, hardcoded model whitelists and single-provider failure deadlocks; effort requests step down automatically where limits are known.
+- Replaced the three stateful CLI wrappers and two Gemini agent files with one stateless `scripts/run-member.mjs` and a compact `references/cli.md` for use outside T3 Code (retaining Claude and Gemini account-login protection and read-only guardrails).
+- Adopted immediate triage of arriving results ("do not wait idle") and explicit anti-score-chasing guidance for code reviews.

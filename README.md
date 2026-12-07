@@ -10,7 +10,7 @@ Skills for Claude Code and OpenAI Codex.
 | `vw-lease-rates` | Codex | `codex/vw-lease-rates` |
 | `openrouter-agent` | Codex on Windows | `codex/openrouter-agent` |
 | `clear-writing` | Claude Code | `claude-code/clear-writing` |
-| `council` | Claude Code, Codex and Antigravity | `shared/council` |
+| `council` | Claude Code, Codex, Antigravity and T3 Code | `shared/council` |
 
 ## Duel skills
 
@@ -134,36 +134,36 @@ $claude-duel [flags] <question>
   Claude's structured event stream, not just on aggregate usage.
 - Maximum two Claude turns per duel.
 
-## council 1.7.0 (runs in Claude Code, Codex and Antigravity)
+## council 2.0.0 (runs in Claude Code, Codex, Antigravity and T3 Code)
 
 Adapted from the `council` skill in Theo Browne's (t3dotgg) MIT-licensed
 [tstack](https://github.com/t3dotgg/tstack) repository ([original
 SKILL.md](https://github.com/t3dotgg/tstack/blob/main/skills/council/SKILL.md)).
-Puts one question, decision, plan or review to GPT-6.2 Astra, GPT-6.2 Sol,
-ChatGPT Pro, Claude Opus 5.5, Claude Fable 5.2 and Gemini 4 Neon, plus
-Claude Sonnet 5.5 or other Gemini 4 models on request, in parallel, then integrates their
-positions into one answer with origin tags. Changes from the original: fixed
-members with their own runtime instructions instead of one flagship per
-provider, members always read-only, effort `xhigh`.
+Puts one question, decision, plan or review to GPT-6.2 Astra, Claude Opus
+5.5 and Gemini 4 Neon in parallel, all at `high` effort, then integrates
+their positions into one answer with origin tags. ChatGPT Pro and other
+models join on request. Changes from the original: a fixed default council,
+a blind first round, a script that runs members of all three providers
+outside T3 Code, and account-login checks for Claude and Gemini members.
+
+Version 2.0.0 drops the member picker, session resume, the target score and
+the fixed model lists of 1.7.0, and replaces the three stateful helpers with
+one stateless script. The changelog is at the end of `SKILL.md`.
 
 ### Requirements
 
-- Node.js.
-- For Astra and Sol: an installed, authenticated Codex CLI.
-- For Opus and Sonnet: Claude Code 2.1.304 or newer as the host, or, in
-  Codex, an installed, authenticated Claude Code CLI.
-- For Fable: an installed, authenticated Claude Code CLI in both hosts
-  (tested with 2.1.318). The skill calls `claude-fable-5-2` through
-  `scripts/claude-member.mjs`, because Claude Code's `fable` alias still
-  selects Fable 5.1.
+- In T3 Code: signed-in `codex`, `claudeAgent` and `antigravity` providers.
+  Members run through T3 Code's `delegate_task`.
+- Outside T3 Code: Node.js and an installed, authenticated CLI for each
+  provider in the council: Codex CLI for OpenAI models, Claude Code signed
+  in with a claude.ai account for Anthropic models, and the Antigravity CLI
+  (`agy`) signed in under the default `~/.gemini` home for Gemini models.
+  The script finds `agy` on PATH or in T3 Code's tool folder.
 - For Pro: a local session (not a cloud one), Node.js 24 or newer, Chrome,
   and a ChatGPT plan with Pro. The skill runs the latest
   [Oracle](https://github.com/steipete/oracle) release through `npx`, so
   Oracle needs no separate install. Sign in once in the Chrome window
   Oracle opens on the first run.
-- For Gemini members: the Antigravity CLI (`agy`, tested with 1.5.12),
-  signed in once interactively under the default `~/.gemini` home. The
-  helper finds `agy` on PATH or in T3 Code's tool folder.
 
 ### Install
 
@@ -177,96 +177,70 @@ Use only on an explicit user request for the council (for example, "ask
 the council whether ...") or invoke it directly:
 
 ```
-/council [flags] <request>
-$council [flags] <request>
+/council <request>
+$council <request>
 ```
 
-| Flag | Values | Default |
+The council starts right away without a picker. To change it, name
+members, models or effort in the request (for example, "ask the council
+with Sol and Fable at xhigh") or use these options:
+
+| Option | Values | Default |
 | --- | --- | --- |
-| `--members` | comma-separated subset of `astra`, `sol`, `pro`, `opus`, `fable`, `sonnet`, `neon`, `argon`, `hydrogen`, `carbon` | asked; Astra, Sol, Pro, Opus, Fable and Neon recommended |
-| `--effort` | `low`, `medium`, `high`, `xhigh`, `max`; one level or `member=LEVEL` pairs; Pro has no effort setting; Neon and Hydrogen go up to `xhigh`, Argon and Carbon up to `high` | asked; `xhigh` recommended |
-| `--target-score` | 0 to 10, decimal comma or point; reviews only; a bare number before the request also sets it (`/council 9 <request>`) | 8.5 |
-| `--no-web` | no value | off; set only when the user asks for it in the call or says yes to a direct question before round 1 |
+| `--members` | `astra`, `sol`, `opus`, `fable`, `sonnet`, `haiku`, `neon`, `hydrogen`, `carbon`, `argon`, `pro` or full model ids | `astra`, `opus`, `neon` |
+| `--effort` | `low`, `medium`, `high`, `xhigh`, `max`, and higher levels where a provider offers them; a level above a model's maximum steps down to that maximum | `high` |
+| `--no-web` | no value | off; set only when the user asks for it |
 
 ### Notable behavior
 
-- Without `--members` and `--effort`, the skill first asks with a picker:
-  OpenAI, Anthropic and Google members and effort in Claude Code, and in
-  Codex three questions with Anthropic and Google sharing one. Each
-  question names all its choices, including those without a button, and
-  accepts any typed combination. Defaults: Astra, Sol, Pro, Opus, Fable
-  and Neon, at `xhigh`. Claude Code shows the members as multi-select buttons. Codex
-  shows three preset buttons per question, because its picker is
-  single-choice with at most three options. Codex has the picker in Plan
-  mode, and in Default mode only after `codex features enable
-  default_mode_request_user_input`; the flag is off by default and marked
-  under development. Codex's Default mode allows the picker only for
-  optional questions, so an unanswered question falls back to the defaults.
-  Without a picker the skill asks in one plain-text line. Pass both flags to
-  skip the question.
-- Members answer the same handoff independently. The lead judges and is
-  not a member. If no member of one provider completes, the lead stops and
-  asks before integrating.
-- Each further round resumes each member's own session with what changed.
-  The council loops until every member is satisfied or a round changes
-  nothing. For a review, it also continues while a member's latest score is
-  below the target score and the artifact has changed since that score. A
-  round in which no score below the target rises counts as a round that
-  changed nothing, and so does a low score on an artifact that will not
-  change. Members never see the target score, but a member with file access
-  can read the default in the skill itself.
-- Claude members always use the user's Claude account login. The Claude
-  helper removes inherited API keys, custom endpoints and provider flags
-  from the child environment and checks `claude auth status` before it
-  sends the prompt. There is no API-key fallback.
-- Web access is on by default. The lead never chooses `--no-web` on its
-  own, and web access stays unchanged after round 1, because both helpers
-  refuse a settings change on resume.
-- In Codex, the lead starts every member command outside the sandbox
-  (`sandbox_permissions: "require_escalated"`). Codex's `workspace-write`
-  sandbox sends network traffic to a dead proxy and blocks writes outside
-  the workspace, so a Claude member inside it fails with `ENOTFOUND` and
-  cannot write its session to `~/.claude`.
-- Pro is GPT-6 Astra at ChatGPT's Pro tier, sent through Oracle's browser
-  mode with the attached files only. It counts against your ChatGPT Pro
-  usage, and each round takes 10 to 60 minutes, so the council waits that
-  long. Later rounds continue the same ChatGPT conversation through
-  Oracle's `--followup`. All files go up as one zip attachment, and Pro
-  starts its answer by listing the files it can read. If Oracle stops with
-  an error after the prompt was sent, for example because its check of the
-  sent message missed an attachment, the lead collects the answer with
-  `oracle session <slug> --live` before counting Pro as failed.
-- Gemini members run through `scripts/gemini-member.mjs` and `agy`. Two
-  agent definitions in `gemini/.agents/agents/` limit them to reading files
-  and, unless `--no-web`, web search; the helper rejects an answer when any
-  other tool ran. They cannot list folders, so the handoff names every file
-  by absolute path, and web search gives summaries, not page reads. The
-  helper removes Google API keys from the child environment and checks with
-  `agy models` that the account offers the model; `--dry-run` runs that
-  check without sending a prompt.
-- A Gemini session in Antigravity can lead. It starts the Codex helper
-  without `--background` and waits in a loop of short commands inside its
-  turn, because T3 Code does not wake a finished turn. Tested with Neon
-  leading Sol, Sonnet, Neon and Pro; a long Pro round costs many wait steps.
-- Members run read-only; the lead makes authorized edits. In Claude Code
-  the Opus and Sonnet subagents are bound by the handoff, not by tool
-  limits, and their model alias is requested, not checked. Fable runs
-  through the helper, which allows only read and web tools and checks the
-  model on every message.
-- `scripts/codex-member.mjs` and `scripts/claude-member.mjs` are the duel
-  helpers (codex-duel 1.5.0, claude-duel 1.2.0) with the two-turn limit
-  removed. Copy other helper fixes here.
-- Verified offline with simulated CLIs: four parallel members, per-member
-  state and resume across four rounds. The Claude helper was
-  run live once from inside Claude Code (Haiku, one turn), so the helper
-  route stays open there. Not verified: the Claude Code subagent path,
-  `codex exec` inside a Codex session and the Oracle commands for Pro,
-  which follow Oracle's documentation but were not run.
-- Live checks for 1.6.x: a three-round review with Sol at `high` from
-  Claude Code (scores 3, 8.5 and 9 against the default target, stopped as
-  satisfied), and one round with Opus at `medium` from `codex exec` with
-  the escalated helper call. `scripts/claude-account.test.mjs` covers the
-  account-login routing (`node --test`).
+- In T3 Code, the lead resolves models and effort levels with
+  `orchestrator_capabilities` and starts every member in parallel with
+  `delegate_task`, each on its provider's own account-backed instance.
+  Read-only, no delegation and `--no-web` are rules in the task prompt.
+- Outside T3 Code, the lead writes the handoff to a file and runs
+  `scripts/run-member.mjs` once per member, all in parallel. Each call is
+  stateless and prints a JSON summary with the requested and effective
+  effort. Details are in `references/cli.md`.
+  - Codex members run `codex exec --ephemeral` in the read-only sandbox.
+  - Claude members run `claude --print` with read and web tools only. The
+    script removes inherited API keys, custom endpoints and cloud-provider
+    flags from the child environment and checks `claude auth status` for a
+    claude.ai login before it sends the prompt. There is no API-key
+    fallback. In Claude Code, Claude members can also run as native
+    subagents.
+  - Gemini members run `agy` with inline settings that allow file reads
+    and, unless `--no-web`, web access, and deny writes and shell commands.
+    The script removes Google API keys from the child environment and
+    checks with `agy models` that the account offers the model. These
+    members cannot list folders, so the handoff names the key files by
+    path.
+- In Codex and in standalone Antigravity, the lead runs the script and
+  Oracle outside the terminal sandbox (`require_escalated` or
+  `BypassSandbox: true`), because the sandbox blocks network access and
+  the CLI home folders.
+- Round 1 is blind: the lead forms its own view first and keeps it out of
+  the handoff. The lead checks each answer against the code or sources as
+  it arrives, while the other members still work.
+- Each further round starts fresh with the prior positions by member, what
+  changed and the open disagreements. Only Pro continues its ChatGPT
+  conversation, through Oracle's `--followup`. The council continues until
+  every blocking member is satisfied, a round changes nothing material, or
+  the user stops.
+- A failed member is reported, not replaced, and the council continues
+  with the others.
+- For a review, every member gives a score per round. There is no target
+  score. Members do not deduct points for missing permanent tests on
+  narrow fixes, and the lead does not add tests or helpers only to raise a
+  score.
+- Pro runs through Oracle's browser mode (`--model gpt-6-pro`) with the
+  attached files only, sent as one zip. It counts against your ChatGPT Pro
+  usage, and each round takes 10 to 60 minutes. A user can mark Pro as
+  non-blocking, so the council answers without waiting for it.
+- Verified for 2.0.0: 13 offline unit tests (`node --test
+  shared/council/scripts/run-member.test.mjs`) and `--dry-run`, which
+  found the Codex, Claude and Antigravity binaries on Windows. Not
+  verified: live model runs through the script, `delegate_task` in T3
+  Code, and the Oracle commands for Pro.
 
 ## bmw-lease-rates 1.3.0 (runs in Claude Code and Codex)
 
