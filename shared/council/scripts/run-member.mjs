@@ -13,7 +13,7 @@ const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const GEMINI_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 export const ALIASES = {
-  astra: { provider: 'codex', model: 'gpt-6.2-astra' },
+  astra: { provider: 'codex', model: 'gpt-6.3-astra' },
   sol: { provider: 'codex', model: 'gpt-6.2-sol' },
   opus: { provider: 'claude', model: 'claude-opus-5-5' },
   fable: { provider: 'claude', model: 'claude-fable-5-2' },

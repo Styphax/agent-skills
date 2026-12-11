@@ -1,6 +1,6 @@
 interface:
   display_name: "Council"
-  short_description: "Ask GPT-6.2 Astra, Claude Opus 5.5 and Gemini 4 Neon in parallel"
-  default_prompt: "Use $council to put this request to GPT-6.2 Astra, Claude Opus 5.5 and Gemini 4 Neon (all at high effort) and deliver one integrated answer."
+  short_description: "Ask GPT-6.3 Astra, Claude Opus 5.5 and Gemini 4 Neon in parallel"
+  default_prompt: "Use $council to put this request to GPT-6.3 Astra, Claude Opus 5.5 and Gemini 4 Neon (all at high effort) and deliver one integrated answer."
 policy:
   allow_implicit_invocation: false

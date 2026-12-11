@@ -1,9 +1,9 @@
 ---
 name: council
-description: Put a question, decision, plan or review to a parallel council of models from different providers (default GPT-6.2 Astra, Claude Opus 5.5 and Gemini 4 Neon at high; optional ChatGPT Pro and other models), only when the user explicitly asks for the council. Inspecting or editing the skill does not convene it.
+description: Put a question, decision, plan or review to a parallel council of models from different providers (default GPT-6.3 Astra, Claude Opus 5.5 and Gemini 4 Neon at high; optional ChatGPT Pro and other models), only when the user explicitly asks for the council. Inspecting or editing the skill does not convene it.
 allowed-tools: Bash(node:*), Bash(npx -y @steipete/oracle@latest:*)
 metadata:
-  version: 2.0.0
+  version: 2.0.1
   source: https://github.com/t3dotgg/tstack/blob/main/skills/council/SKILL.md
 ---
 
@@ -15,7 +15,7 @@ Put the user's request to every member independently and in parallel, then decid
 
 Start right away without a picker. Default council (all at `high` effort):
 
-- OpenAI: GPT-6.2 Astra (`gpt-6.2-astra`)
+- OpenAI: GPT-6.3 Astra (`gpt-6.3-astra`)
 - Anthropic: Claude Opus 5.5 (`claude-opus-5-5`)
 - Google: Gemini 4 Neon (`gemini-4-neon`)
 
@@ -52,6 +52,10 @@ For a review, add a score table per member and round; write `no score` if a memb
 End with one line naming members, effective effort levels, flags, completed rounds and any failed member. Claim consensus only when every member agrees on the conclusion and main reasons. Omit raw transcripts unless asked.
 
 ## CHANGELOG
+
+### 2.0.1 (2026-12-11)
+
+The default OpenAI member and the `astra` alias now use GPT-6.3 Astra. To request GPT-6.2 Astra, use `gpt-6.2-astra`.
 
 ### 2.0.0 (2026-12-07)
 

@@ -134,21 +134,20 @@ $claude-duel [flags] <question>
   Claude's structured event stream, not just on aggregate usage.
 - Maximum two Claude turns per duel.
 
-## council 2.0.0 (runs in Claude Code, Codex, Antigravity and T3 Code)
+## council 2.0.1 (runs in Claude Code, Codex, Antigravity and T3 Code)
 
 Adapted from the `council` skill in Theo Browne's (t3dotgg) MIT-licensed
 [tstack](https://github.com/t3dotgg/tstack) repository ([original
 SKILL.md](https://github.com/t3dotgg/tstack/blob/main/skills/council/SKILL.md)).
-Puts one question, decision, plan or review to GPT-6.2 Astra, Claude Opus
+Puts one question, decision, plan or review to GPT-6.3 Astra, Claude Opus
 5.5 and Gemini 4 Neon in parallel, all at `high` effort, then integrates
 their positions into one answer with origin tags. ChatGPT Pro and other
 models join on request. Changes from the original: a fixed default council,
 a blind first round, a script that runs members of all three providers
 outside T3 Code, and account-login checks for Claude and Gemini members.
 
-Version 2.0.0 drops the member picker, session resume, the target score and
-the fixed model lists of 1.7.0, and replaces the three stateful helpers with
-one stateless script. The changelog is at the end of `SKILL.md`.
+In 2.0.1, `astra` selects `gpt-6.3-astra`. You can still request
+`gpt-6.2-astra` by its full model ID. See `SKILL.md` for the changelog.
 
 ### Requirements
 
@@ -236,7 +235,7 @@ with Sol and Fable at xhigh") or use these options:
   attached files only, sent as one zip. It counts against your ChatGPT Pro
   usage, and each round takes 10 to 60 minutes. A user can mark Pro as
   non-blocking, so the council answers without waiting for it.
-- Verified for 2.0.0: 13 offline unit tests (`node --test
+- Verified for 2.0.1: 13 offline unit tests (`node --test
   shared/council/scripts/run-member.test.mjs`) and `--dry-run`, which
   found the Codex, Claude and Antigravity binaries on Windows. Not
   verified: live model runs through the script, `delegate_task` in T3

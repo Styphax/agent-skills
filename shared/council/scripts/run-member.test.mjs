@@ -26,7 +26,8 @@ import {
 } from './run-member.mjs';
 
 test('resolves aliases, normalizes case and rejects unsupported providers cleanly', () => {
-  assert.deepEqual(resolveModelAndProvider('astra'), { provider: 'codex', model: 'gpt-6.2-astra' });
+  assert.deepEqual(resolveModelAndProvider('astra'), { provider: 'codex', model: 'gpt-6.3-astra' });
+  assert.deepEqual(resolveModelAndProvider('gpt-6.2-astra'), { provider: 'codex', model: 'gpt-6.2-astra' });
   assert.deepEqual(resolveModelAndProvider('opus'), { provider: 'claude', model: 'claude-opus-5-5' });
   assert.deepEqual(resolveModelAndProvider('neon'), { provider: 'gemini', model: 'gemini-4-neon' });
   assert.deepEqual(resolveModelAndProvider('GPT-6.1-Terra'), { provider: 'codex', model: 'gpt-6.1-terra' });
