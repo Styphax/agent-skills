@@ -1,6 +1,6 @@
-# CLI runtime (outside T3 Code and ChatGPT Pro)
+# CLI runtime (outside T3 Code)
 
-Use this reference when running `council` outside T3 Code (Claude Code, Codex CLI, standalone Antigravity) or when ChatGPT Pro is requested. Inside T3 Code, use `orchestrator_capabilities` and `delegate_task` for OpenAI, Anthropic and Google members instead of these scripts.
+Use this reference when running `council` outside T3 Code (Claude Code, Codex CLI, standalone Antigravity). Inside T3 Code, use `orchestrator_capabilities` and `delegate_task` for OpenAI, Anthropic and Google members instead of these scripts.
 
 Requires Node.js and authenticated CLIs for whichever providers you call (`codex`, `claude`, `agy`).
 
@@ -29,18 +29,4 @@ What `run-member.mjs` handles automatically:
 - Claude strips inherited API and cloud-provider env vars (`ANTHROPIC_API_KEY`, Bedrock/Vertex/Foundry flags, custom base URLs) in the child process, verifies `claude --safe-mode auth status --json` (`loggedIn: true`, `authMethod: claude.ai`, `apiProvider: firstParty`) with no API fallback, and runs `--print --safe-mode --no-session-persistence --disable-slash-commands` with read-only tools.
 - Gemini finds `agy` on `PATH` or via T3 Code's `~/.t3/tools/antigravity-acp/<platform>-<arch>/active.json`, strips `GEMINI_HOME`, `ANTIGRAVITY_*` and Google API/Vertex env vars, checks `agy models` (skipping network checks on `--dry-run`), steps effort down to the model's maximum if needed, keeps `modelProvider: ""` (account login) and enforces read-only via inline `--settings` (`agentMode: ""`, allowing `read_file(*)` and denying `write_file(*)`, `command(*)`, `execute_url(*)`, `download_url(*)` and `mcp(*)`, plus `read_url(*)` on `--no-web`). Because `command(*)` is denied for Gemini CLI, name key file paths in the handoff when calling Gemini via `run-member.mjs`; no-delegation and `--no-web` search suppression rely on the handoff rules.
 
-In Codex CLI (`require_escalated`) and standalone Antigravity (`BypassSandbox: true`), run `run-member.mjs` and Oracle outside the terminal sandbox with a short justification naming the council request, because the sandbox blocks network access and access to `~/.claude`, `~/.codex`, `~/.gemini`, `~/.t3` and `~/.oracle`. If escalation is denied, report the member as failed instead of retrying inside the sandbox.
-
-## Optional: ChatGPT Pro via Oracle CLI
-
-ChatGPT Pro runs on the user's signed-in ChatGPT account through the Oracle CLI (`Node.js 24+` and Chrome, local session only, typically 10 to 60 minutes per round). Pro sees only explicitly attached files, bundled as one zip archive; attach the handoff and relevant material only, never other members' outputs from `work/`:
-
-```text
-npx -y @steipete/oracle@latest --engine browser --browser-manual-login --model gpt-6-pro --browser-bundle-files --browser-bundle-format zip --slug "<council>-pro-r1" --wait --write-output "<work>/pro.r1.md" -p "Answer the attached council handoff. Begin by listing every attached file you can read." --file "<work>/handoff.md" --file "<material>"
-npx -y @steipete/oracle@latest --followup "<council>-pro-r<N-1>" --browser-bundle-files --browser-bundle-format zip --slug "<council>-pro-r<N>" --wait --write-output "<work>/pro.r<N>.md" -p "Answer the attached council follow-up. Begin by listing every attached file you can read." --file "<work>/round<N>.md" --file "<revised files>"
-```
-
-- Compare Pro's reported file list against the attached files and report any missing file as an evidence gap. `--no-web` is a handoff rule here.
-- Never blindly re-run a failed Oracle command. Check `browser.runtime.promptSubmitted` in `~/.oracle/sessions/<slug>/meta.json`; if true, collect the answer with the same `npx` prefix and `session <slug> --live --write-output "<work>/pro.r<N>.md"`.
-- If the user marks Pro as non-blocking, return the council result without waiting for Pro and treat a late response as feedback.
-- Note for Antigravity inside T3 Code: shell background tasks do not wake a finished turn automatically. When Pro is requested there, either launch Oracle through a Claude or Codex delegate, treat it as non-blocking or finish waiting before ending the turn.
+In Codex CLI (`require_escalated`) and standalone Antigravity (`BypassSandbox: true`), run `run-member.mjs` outside the terminal sandbox with a short justification naming the council request, because the sandbox blocks network access and access to `~/.claude`, `~/.codex`, `~/.gemini` and `~/.t3`. If escalation is denied, report the member as failed instead of retrying inside the sandbox.

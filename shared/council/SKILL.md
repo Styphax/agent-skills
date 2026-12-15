@@ -1,9 +1,9 @@
 ---
 name: council
-description: Put a question, decision, plan or review to a parallel council of models from different providers (default GPT-6.3 Astra, Claude Opus 5.5 and Gemini 4 Neon at high; optional ChatGPT Pro and other models), only when the user explicitly asks for the council. Inspecting or editing the skill does not convene it.
-allowed-tools: Bash(node:*), Bash(npx -y @steipete/oracle@latest:*)
+description: Put a question, decision, plan or review to a parallel council of models from different providers (default GPT-6.3 Astra, Claude Opus 5.5 and Gemini 4 Neon at high; other models on request), only when the user explicitly asks for the council. Inspecting or editing the skill does not convene it.
+allowed-tools: Bash(node:*)
 metadata:
-  version: 2.0.1
+  version: 2.0.2
   source: https://github.com/t3dotgg/tstack/blob/main/skills/council/SKILL.md
 ---
 
@@ -19,13 +19,13 @@ Start right away without a picker. Default council (all at `high` effort):
 - Anthropic: Claude Opus 5.5 (`claude-opus-5-5`)
 - Google: Gemini 4 Neon (`gemini-4-neon`)
 
-If the user names specific members, models, effort levels or flags (such as `--members`, `--effort`, `--no-web`), use those. When a model's maximum effort is known to be lower than requested (from `orchestrator_capabilities` in T3 Code, `agy models` for Gemini CLI, or CLI limits), step down to the highest available effort and report the effective effort. ChatGPT Pro runs only when explicitly requested; if the user marks a member as non-blocking, do not wait for it and treat a late response as feedback without recording its score.
+If the user names specific members, models, effort levels or flags (such as `--members`, `--effort`, `--no-web`), use those. When a model's maximum effort is known to be lower than requested (from `orchestrator_capabilities` in T3 Code, `agy models` for Gemini CLI, or CLI limits), step down to the highest available effort and report the effective effort. If the user marks a member as non-blocking, do not wait for it and treat a late response as feedback without recording its score.
 
 Web access stays on by default. Disable it (`--no-web`) only when the user explicitly asks for it. Without a new request, use the latest substantive request in the conversation and preserve its language and constraints. Never silently substitute an unavailable or failed member; report the failure and continue with the remaining members.
 
 ## Running members
 
-- In T3 Code: call `orchestrator_capabilities` to resolve providers, models and effort options, then launch every member in parallel with `delegate_task` (`mode: "async"`). Pick each model's native account-backed provider (`codex` for OpenAI, `claudeAgent` for Anthropic, `antigravity` for Google) and avoid cross-routing (such as Claude via Antigravity) or API/proxy instances unless explicitly requested. Keep members read-only, non-delegating and (when `--no-web` is set) offline via the task prompt. For ChatGPT Pro, which has no T3 provider, see [references/cli.md](references/cli.md).
+- In T3 Code: call `orchestrator_capabilities` to resolve providers, models and effort options, then launch every member in parallel with `delegate_task` (`mode: "async"`). Pick each model's native account-backed provider (`codex` for OpenAI, `claudeAgent` for Anthropic, `antigravity` for Google) and avoid cross-routing (such as Claude via Antigravity) or API/proxy instances unless explicitly requested. Keep members read-only, non-delegating and (when `--no-web` is set) offline via the task prompt.
 - Outside T3 Code (Claude Code, Codex CLI, standalone Antigravity): follow [references/cli.md](references/cli.md) using `scripts/run-member.mjs` (or native background subagents in Claude Code for Claude models when on account login). Claude and Gemini CLI runs always use account logins, never API keys.
 
 ## Round 1
@@ -39,7 +39,7 @@ Web access stays on by default. Disable it (`--no-web`) only when the user expli
 
 After reviewing all blocking answers, apply accepted changes if edits are authorized and run relevant checks on the final files. Agreement alone is not verification.
 
-Start a fresh round with all active blocking members when material objections remain, when changes warrant a re-check or when the user asks. Each round starts fresh (new `delegate_task` in T3 Code, new `run-member.mjs` call outside T3 Code; ChatGPT Pro continues its thread via `--followup`, and unfinished non-blocking runs are neither awaited nor followed up). Pass the concise map of prior positions tagged by member, what changed, verification results and open disagreements. Ask each member to check what remains, concede resolved points, state whether it is satisfied and, for a review, give an updated score.
+Start a fresh round with all active blocking members when material objections remain, when changes warrant a re-check or when the user asks. Each round starts fresh (new `delegate_task` in T3 Code, new `run-member.mjs` call outside T3 Code). Do not wait for or follow up on unfinished non-blocking runs. Pass the concise map of prior positions tagged by member, what changed, verification results and open disagreements. Ask each member to check what remains, concede resolved points, state whether it is satisfied and, for a review, give an updated score.
 
 Continue until all active blocking members are satisfied, a round changes nothing material or the user stops.
 
@@ -53,6 +53,10 @@ End with one line naming members, effective effort levels, flags, completed roun
 
 ## CHANGELOG
 
+### 2.0.2 (2026-12-15)
+
+Removed the optional browser-based member and its `npx` permission. All members now start each round with a fresh request.
+
 ### 2.0.1 (2026-12-11)
 
 The default OpenAI member and the `astra` alias now use GPT-6.3 Astra. To request GPT-6.2 Astra, use `gpt-6.2-astra`.
@@ -61,7 +65,7 @@ The default OpenAI member and the `astra` alias now use GPT-6.3 Astra. To reques
 
 Simplified the skill along the lines of `t3dotgg/tstack` while keeping multi-provider support outside T3 Code:
 
-- Default council changed to three models without a pre-run picker: GPT-6.2 Astra, Claude Opus 5.5 and Gemini 4 Neon (all at `high`). ChatGPT Pro is now opt-in and supports non-blocking runs.
+- Default council changed to three models without a pre-run picker: GPT-6.2 Astra, Claude Opus 5.5 and Gemini 4 Neon (all at `high`).
 - In T3 Code, members run natively via `orchestrator_capabilities` and parallel `delegate_task` on each provider's native instance instead of CLI wrappers and Antigravity polling loops.
 - Removed mandatory session resume, `--target-score` loops, hardcoded model whitelists and single-provider failure deadlocks; effort requests step down automatically where limits are known.
 - Replaced the three stateful CLI wrappers and two Gemini agent files with one stateless `scripts/run-member.mjs` and a compact `references/cli.md` for use outside T3 Code (retaining Claude and Gemini account-login protection and read-only guardrails).

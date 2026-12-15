@@ -134,19 +134,19 @@ $claude-duel [flags] <question>
   Claude's structured event stream, not just on aggregate usage.
 - Maximum two Claude turns per duel.
 
-## council 2.0.1 (runs in Claude Code, Codex, Antigravity and T3 Code)
+## council 2.0.2 (runs in Claude Code, Codex, Antigravity and T3 Code)
 
 Adapted from the `council` skill in Theo Browne's (t3dotgg) MIT-licensed
 [tstack](https://github.com/t3dotgg/tstack) repository ([original
 SKILL.md](https://github.com/t3dotgg/tstack/blob/main/skills/council/SKILL.md)).
 Puts one question, decision, plan or review to GPT-6.3 Astra, Claude Opus
 5.5 and Gemini 4 Neon in parallel, all at `high` effort, then integrates
-their positions into one answer with origin tags. ChatGPT Pro and other
-models join on request. Changes from the original: a fixed default council,
-a blind first round, a script that runs members of all three providers
-outside T3 Code, and account-login checks for Claude and Gemini members.
+their positions into one answer with origin tags. You can request other
+models from the same providers. Council uses a blind first round and a
+single script for all three providers outside T3 Code. The script checks
+account logins for Claude and Gemini.
 
-In 2.0.1, `astra` selects `gpt-6.3-astra`. You can still request
+The `astra` alias selects `gpt-6.3-astra`. You can still request
 `gpt-6.2-astra` by its full model ID. See `SKILL.md` for the changelog.
 
 ### Requirements
@@ -158,11 +158,6 @@ In 2.0.1, `astra` selects `gpt-6.3-astra`. You can still request
   in with a claude.ai account for Anthropic models, and the Antigravity CLI
   (`agy`) signed in under the default `~/.gemini` home for Gemini models.
   The script finds `agy` on PATH or in T3 Code's tool folder.
-- For Pro: a local session (not a cloud one), Node.js 24 or newer, Chrome,
-  and a ChatGPT plan with Pro. The skill runs the latest
-  [Oracle](https://github.com/steipete/oracle) release through `npx`, so
-  Oracle needs no separate install. Sign in once in the Chrome window
-  Oracle opens on the first run.
 
 ### Install
 
@@ -186,7 +181,7 @@ with Sol and Fable at xhigh") or use these options:
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `--members` | `astra`, `sol`, `opus`, `fable`, `sonnet`, `haiku`, `neon`, `hydrogen`, `carbon`, `argon`, `pro` or full model ids | `astra`, `opus`, `neon` |
+| `--members` | `astra`, `sol`, `opus`, `fable`, `sonnet`, `haiku`, `neon`, `hydrogen`, `carbon`, `argon` or full model IDs | `astra`, `opus`, `neon` |
 | `--effort` | `low`, `medium`, `high`, `xhigh`, `max`, and higher levels where a provider offers them; a level above a model's maximum steps down to that maximum | `high` |
 | `--no-web` | no value | off; set only when the user asks for it |
 
@@ -213,33 +208,29 @@ with Sol and Fable at xhigh") or use these options:
     checks with `agy models` that the account offers the model. These
     members cannot list folders, so the handoff names the key files by
     path.
-- In Codex and in standalone Antigravity, the lead runs the script and
-  Oracle outside the terminal sandbox (`require_escalated` or
+- In Codex and in standalone Antigravity, the lead runs the script
+  outside the terminal sandbox (`require_escalated` or
   `BypassSandbox: true`), because the sandbox blocks network access and
   the CLI home folders.
 - Round 1 is blind: the lead forms its own view first and keeps it out of
   the handoff. The lead checks each answer against the code or sources as
   it arrives, while the other members still work.
 - Each further round starts fresh with the prior positions by member, what
-  changed and the open disagreements. Only Pro continues its ChatGPT
-  conversation, through Oracle's `--followup`. The council continues until
+  changed and the open disagreements. The council continues until
   every blocking member is satisfied, a round changes nothing material, or
   the user stops.
 - A failed member is reported, not replaced, and the council continues
   with the others.
-- For a review, every member gives a score per round. There is no target
-  score. Members do not deduct points for missing permanent tests on
-  narrow fixes, and the lead does not add tests or helpers only to raise a
-  score.
-- Pro runs through Oracle's browser mode (`--model gpt-6-pro`) with the
-  attached files only, sent as one zip. It counts against your ChatGPT Pro
-  usage, and each round takes 10 to 60 minutes. A user can mark Pro as
-  non-blocking, so the council answers without waiting for it.
-- Verified for 2.0.1: 13 offline unit tests (`node --test
-  shared/council/scripts/run-member.test.mjs`) and `--dry-run`, which
-  found the Codex, Claude and Antigravity binaries on Windows. Not
-  verified: live model runs through the script, `delegate_task` in T3
-  Code, and the Oracle commands for Pro.
+- For a review, the lead records each member's score when available.
+  There is no target score. Members do not deduct points for missing
+  permanent tests on narrow fixes, and the lead does not add tests or
+  helpers only to raise a score.
+- If you mark a member as non-blocking, the council can finish without
+  waiting for that member. Late answers count as feedback and receive no score.
+- For 2.0.2, all 13 offline tests passed (`node --test
+  shared/council/scripts/run-member.test.mjs`). Dry runs on Windows
+  resolved the Codex, Claude and Antigravity commands. These checks did
+  not send prompts to live models.
 
 ## bmw-lease-rates 1.3.0 (runs in Claude Code and Codex)
 
